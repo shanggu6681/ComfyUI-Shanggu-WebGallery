@@ -474,18 +474,16 @@ def _asset_items(row: dict) -> list[dict]:
     copies = copies if isinstance(copies, list) else []
     by_name = {str(x.get("name")): str(x.get("url") or "")
                for x in copies if isinstance(x, dict) and x.get("url")}
-    levels = [by_name[s] for s in ("1920", "1080", "640", "square") if by_name.get(s)]
-    original = str(asset.get("url") or "")
-    if original and original not in levels:
-        levels.append(original)
-    if not levels:
+    # 该站的 displayCopies 是同一张图的 1920/1080/640/square 四种尺寸，
+    # 内容完全一样。用户要求「每个作品只显示 1 张」：只挑 640 缩略图，
+    # 且不写 group_id / group_total，前端就不会再显示可展开的同系列。
+    cover = by_name.get("640") or by_name.get("square") or by_name.get("1080")
+    if not cover:
+        cover = str(asset.get("url") or "")
+    if not cover:
         return []
     prompt_text = str(prompt.get("prompt") or "")[:400]
-    items = [_ph_entry(u, prompt_id, group_id, prompt_text, len(levels),
-                       u.rsplit("/", 1)[-1].replace(".webp", "").upper()
-                       if u.startswith(PH_CDN) else "原图", nsfw)
-             for u in levels]
-    return items
+    return [_ph_entry(cover, prompt_id, "", prompt_text, 1, "封面", nsfw)]
 
 
 def _parse_ph(text: str, url: str, settings: dict, limit: int):
@@ -522,16 +520,23 @@ def _parse_ph(text: str, url: str, settings: dict, limit: int):
 
 
 def _ph_expand(work_id: str, settings: dict, origin: str = "") -> list[dict]:
+    """PromptHero 不再展开：同图的尺寸变体对用户没用，每组只保留 640 一张。
+
+    保留这个函数只是为了兼容旧工作流里残留的带 group_id 封面——点开时
+    也只回一张 640，不会再把 4~5 张尺寸变体塞进网格。
+    """
     group_id = str(work_id or "").strip()
+    if not group_id:
+        return []
     cached = cached_group(group_id)
     if cached:
-        return cached
-    if group_id and re.fullmatch(r"[a-z0-9]{20,40}", group_id) and ph_match(origin):
-        sizes = ("1920", "1080", "640", "square")
-        items = [_ph_entry(f"{PH_CDN}/{group_id}/{s}.webp", "", group_id, "",
-                           len(sizes), s.upper()) for s in sizes]
-        _remember_group(group_id, items)
-        return items
+        first = dict(cached[0])
+        first["group_id"] = ""
+        first["group_total"] = 1
+        return [first]
+    if re.fullmatch(r"[a-z0-9]{20,40}", group_id) and ph_match(origin):
+        return [_ph_entry(f"{PH_CDN}/{group_id}/640.webp", "", "",
+                          "", 1, "封面")]
     return []
 
 
