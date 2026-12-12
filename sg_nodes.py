@@ -30,7 +30,13 @@ MODE_QUEUE = "逐张完整执行"
 SEL_SINGLE = "单图(点选替换)"
 SEL_MULTI = "多图(累加)"
 SELECT_MODES = [SEL_SINGLE, SEL_MULTI]
-SIZE_MODES = ["等比缩放+填充", "等比缩放+居中裁剪", "直接拉伸", "不统一(需同尺寸)"]
+# 原图模式：不缩放、不填充、不拉伸，原图多大就输出多大；target_width/height 失效。
+SIZE_MODE_ORIGINAL = "原图(不缩放不填充)"
+SIZE_MODE_KEEP = "不统一(需同尺寸)"
+SIZE_MODES = [
+    "等比缩放+填充", "等比缩放+居中裁剪", "直接拉伸",
+    SIZE_MODE_KEEP, SIZE_MODE_ORIGINAL,
+]
 
 DEFAULT_SITE = "https://civitai.red/api/v1/images?limit=20"
 
@@ -130,9 +136,19 @@ class ShangguWebImageGallery:
                     "default": MODE_QUEUE,
                     "tooltip": "已弃用（兼容旧工作流用）：运行次数现在完全由「单图/多图」决定",
                 }),
-                "size_mode": (SIZE_MODES, {"default": SIZE_MODES[0]}),
-                "target_width": ("INT", {"default": 1024, "min": 64, "max": 8192, "step": 64}),
-                "target_height": ("INT", {"default": 1024, "min": 64, "max": 8192, "step": 64}),
+                "size_mode": (SIZE_MODES, {
+                    "default": SIZE_MODES[0],
+                    "tooltip": "原图(不缩放不填充)=原图多大输出多大，下方宽高设置失效；"
+                               "等比缩放+填充会给竖图加黑边",
+                }),
+                "target_width": ("INT", {
+                    "default": 1024, "min": 64, "max": 8192, "step": 64,
+                    "tooltip": "原图模式下此设置失效",
+                }),
+                "target_height": ("INT", {
+                    "default": 1024, "min": 64, "max": 8192, "step": 64,
+                    "tooltip": "原图模式下此设置失效",
+                }),
             },
             # 放在 optional：老版本工作流里没有这个键也不会触发 required 校验失败
             "optional": {
@@ -186,8 +202,10 @@ class ShangguWebImageGallery:
         sizes = {rgb.size for rgb, _, _ in loaded}
         # 统一按 size_mode 缩放到 target_width/height：网页原图常常是 1500~3000px，
         # 直接送进 1024 工作流会让 latent 暴涨、16GB 显存直接卡住/爆显存。
-        # 只有用户明确选「不统一(需同尺寸)」时才保留原分辨率。
-        keep_original = (size_mode == "不统一(需同尺寸)")
+        # 「原图(不缩放不填充)」与「不统一(需同尺寸)」都保留原分辨率，不缩放/填充/拉伸；
+        # 区别仅在语义：前者明确表示原图原样输出、下面的宽高设置完全失效。
+        is_original = (size_mode == SIZE_MODE_ORIGINAL)
+        keep_original = is_original or (size_mode == SIZE_MODE_KEEP)
         if keep_original:
             if len(sizes) > 1:
                 raise ValueError(
