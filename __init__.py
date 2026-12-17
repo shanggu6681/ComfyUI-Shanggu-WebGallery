@@ -16,6 +16,9 @@ from sg_nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS  # noqa: E4
 import sg_qwen_outpaint  # noqa: E402
 NODE_CLASS_MAPPINGS.update(sg_qwen_outpaint.NODE_CLASS_MAPPINGS)  # noqa: E402
 NODE_DISPLAY_NAME_MAPPINGS.update(sg_qwen_outpaint.NODE_DISPLAY_NAME_MAPPINGS)  # noqa: E402
+import sg_qwen_faceswap  # noqa: E402
+NODE_CLASS_MAPPINGS.update(sg_qwen_faceswap.NODE_CLASS_MAPPINGS)  # noqa: E402
+NODE_DISPLAY_NAME_MAPPINGS.update(sg_qwen_faceswap.NODE_DISPLAY_NAME_MAPPINGS)  # noqa: E402
 import sg_relay_vsr  # noqa: E402
 NODE_CLASS_MAPPINGS.update(sg_relay_vsr.NODE_CLASS_MAPPINGS)  # noqa: E402
 NODE_DISPLAY_NAME_MAPPINGS.update(sg_relay_vsr.NODE_DISPLAY_NAME_MAPPINGS)  # noqa: E402
@@ -37,4 +40,4 @@ WEB_DIRECTORY = "./js"
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
 
-print("[ShangguWebGallery] 节点已加载: 网页图库选图器 / Qwen扩图草图 / RelayVSR超分 / 组开关 / 保存图像 / LoRA加载器 / 说明卡片")
+print("[ShangguWebGallery] 节点已加载: 网页图库选图器 / Qwen扩图草图 / Qwen换脸 / RelayVSR超分 / 组开关 / 保存图像 / LoRA加载器 / 说明卡片")
