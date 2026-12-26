@@ -1,0 +1,66 @@
+{
+  "base_dir": "LLM/GGUF",
+  "qwenVL_model": {
+    "Qwen3.5-9B-Heretic-Forge-GGUF": {
+      "author": "huchukato",
+      "repo_name": "qwen35-9b-heretic-forge-GGUF",
+      "repo_id": "huchukato/qwen35-9b-heretic-forge-GGUF",
+      "mmproj_file": "mmproj-BF16.gguf",
+      "model_files": [
+        "qwen35-9b-heretic-forge-Q3_K_M.gguf",
+        "qwen35-9b-heretic-forge-Q4_K_M.gguf",
+        "qwen35-9b-heretic-forge-Q5_K_M.gguf",
+        "qwen35-9b-heretic-forge-Q6_K.gguf",
+        "qwen35-9b-heretic-forge-Q8_0.gguf"
+      ],
+      "defaults": {
+        "context_length": 65536,
+        "image_max_tokens": 4096,
+        "n_batch": 512,
+        "gpu_layers": -1,
+        "top_k": 0,
+        "pool_size": 4194304
+      }
+    },
+    "Qwen3.5-4B-Claude-OS-HERETIC-GGUF": {
+      "author": "mradermacher",
+      "repo_name": "Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING-GGUF",
+      "repo_id": "mradermacher/Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING-GGUF",
+      "mmproj_file": "Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING.mmproj-f16.gguf",
+      "model_files": [
+        "Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING.Q4_K_M.gguf",
+        "Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING.Q5_K_M.gguf",
+        "Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING.Q6_K.gguf",
+        "Qwen3.5-4B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING.Q8_0.gguf"
+      ],
+      "defaults": {
+        "context_length": 65536,
+        "image_max_tokens": 4096,
+        "n_batch": 512,
+        "gpu_layers": -1,
+        "top_k": 0,
+        "pool_size": 4194304
+      }
+    },
+    "Qwen3.8-27B-TTURBO-Fable-CF-709-ULTRA-HERETIC-Uncen-GGUF": {
+      "author": "DavidAU",
+      "repo_name": "Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-NM-DAU-NEO-MTP-GGUF",
+      "repo_id": "DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-NM-DAU-NEO-MTP-GGUF",
+      "mmproj_file": "mmproj-BF16.gguf",
+      "model_files": [
+        "Qwen3.8-27B-TTURBO-Fable-C-Fusion-709-U-Httic-Uncen-NM-DAU-NEO-MAX-Q4_K_M.gguf",
+        "Qwen3.8-27B-TTURBO-Fable-C-Fusion-709-U-Httic-Uncen-NM-DAU-NEO-MAX-Q5_K_M.gguf",
+        "Qwen3.8-27B-TTURBO-Fable-C-Fusion-709-U-Httic-Uncen-NM-DAU-NEO-MAX-Q6_K.gguf",
+        "Qwen3.8-27B-TTURBO-Fable-C-Fusion-709-U-Httic-Uncen-NM-DAU-NEO-MAX-Q8_0.gguf"
+      ],
+      "defaults": {
+        "context_length": 65536,
+        "image_max_tokens": 4096,
+        "n_batch": 512,
+        "gpu_layers": -1,
+        "top_k": 0,
+        "pool_size": 4194304
+      }
+    }
+  }
+}

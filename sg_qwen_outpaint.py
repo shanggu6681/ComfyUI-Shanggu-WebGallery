@@ -27,7 +27,15 @@ import torch
 from PIL import Image
 
 # 工具函数已内联（原 sg_outpaint.py 已删除，插件只保留两个节点）
-ASPECTS = ["16:9", "3:2", "4:3", "1:1", "3:4", "9:16", "2:1", "21:9", "自定义"]
+ASPECTS = [
+    # 简写
+    "16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9", "2:1",
+    # 核心 Resolution Selector / MaxedOut 的带英文注释写法（两种都能准确识别）
+    "16:9 (Widescreen)", "9:16 (Portrait Widescreen)", "1:1 (Square)",
+    "4:3 (Standard)", "3:4 (Portrait Standard)", "3:2 (Photo)",
+    "2:3 (Portrait Photo)", "21:9 (Ultrawide)",
+    "自定义",
+]
 TRIMS = ["自动去黑边(推荐)", "不去黑边"]
 
 
@@ -325,8 +333,9 @@ class ShangguQwenOutpaintDraft:
             "required": {
                 "image": ("IMAGE", {"tooltip": "源图，例如 9:16 竖图；整图保留、不裁不变形"}),
                 "aspect": (ASPECTS, {"default": "16:9",
-                                     "tooltip": "目标比例，例如 16:9。接别的节点进来也行："
-                                                "带括号注释（9:16 (Portrait)）、小数（2.35:1）、"
+                                     "tooltip": "目标比例。简写（16:9）和带英文注释的写法"
+                                                "（16:9 (Widescreen)、9:16 (Portrait Widescreen)）"
+                                                "都认；接别的节点进来也行：小数（2.35:1）、"
                                                 "纯数字（1.78）、16x9/16/9、甚至纯文字（square/portrait/竖图）都能准确识别"}),
                 "draft_long_side": ("INT", {"default": 768, "min": 256,
                                             "max": 2048, "step": 32,
@@ -362,6 +371,13 @@ class ShangguQwenOutpaintDraft:
     RETURN_NAMES = ("draft", "reference")
     OUTPUT_TOOLTIPS = ("低像素扩图草图，拿去跑 MOSS 重绘",
                        "生成后的扩图草图（与 draft 同一张，可直接当参考图用）")
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, input_types, **kwargs):
+        """aspect 由连线传入时允许任意写法：简写 16:9、带注释 16:9 (Widescreen) 等都放行，
+        实际比例由 _parse_ratio 在 generate 里解析。"""
+        return True
+
     FUNCTION = "generate"
     CATEGORY = "Shanggu/Image"
 

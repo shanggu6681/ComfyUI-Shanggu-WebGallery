@@ -1,0 +1,94 @@
+{
+  "_comment": "Модели для 🎬 Neron Animate (Wan Animate 2) — только то, что нужно ЭТОЙ ноде. Официальные файлы Comfy-Org/Wan-Animate-2 на Hugging Face. Пакет standard — база + LoRA lightx2v (6 шагов, cfg 1.0); пакет distill — дистиллированная модель (10 шагов, без LoRA). Общие файлы (энкодер текста, CLIP vision, VAE) у пакетов одни и те же: если они уже лежат, второй раз не качаются. alternatives — другие версии того же файла: если лежит любая, файл не качается. Models for Neron Animate only.",
+  "default": "standard",
+  "packs": {
+    "standard": {
+      "title": "🎯 Стандарт · Wan Animate 2 (6 шагов + LoRA) / 🎯 Standard · Wan Animate 2 (6 steps + LoRA)",
+      "description": "База Wan Animate 2 (14B, int8) + LoRA lightx2v: 6 шагов, cfg 1.0, sampler lcm. Проверено: детали одежды и рук чуть чётче дистилла, генерация быстрее (≈ 2:24 на 81 кадр 480×848 на RTX 5070 Ti 16 ГБ).\nEN: Wan Animate 2 base (14B, int8) + lightx2v LoRA: 6 steps, cfg 1.0, lcm sampler. Slightly crisper details and faster than the distilled model.",
+      "known_size_note": "≈ 23.9 ГБ: модель 15.5 + энкодер текста 6.3 + CLIP vision 1.2 + LoRA 0.7 + VAE 0.25 / ≈ 23.9 GB",
+      "files": [
+        {
+          "role": "unet",
+          "kind": "diffusion_models",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "diffusion_models/wan_animate_2_int8_convrot.safetensors",
+          "alternatives": ["wan_animate_2_bf16.safetensors", "wan_animate_2.safetensors"],
+          "note": "15.5 ГБ · модель Wan Animate 2 / Wan Animate 2 model"
+        },
+        {
+          "role": "lora",
+          "kind": "loras",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+          "note": "0.7 ГБ · LoRA ускорения (6 шагов) / 6-step speed LoRA"
+        },
+        {
+          "role": "clip",
+          "kind": "text_encoders",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+          "note": "6.3 ГБ · энкодер текста UMT5-XXL / text encoder"
+        },
+        {
+          "role": "clip_vision",
+          "kind": "clip_vision",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "clip_vision/clip_vision_h.safetensors",
+          "note": "1.2 ГБ · CLIP vision (похожесть на фото) / likeness"
+        },
+        {
+          "role": "vae",
+          "kind": "vae",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "vae/Wan2_1_VAE_bf16.safetensors",
+          "note": "0.25 ГБ · VAE видео / video VAE"
+        }
+      ]
+    },
+    "distill": {
+      "title": "⚡ Дистилл · Wan Animate 2 (10 шагов) / ⚡ Distill · Wan Animate 2 (10 steps)",
+      "description": "Дистиллированная Wan Animate 2 (int8): 10 шагов, cfg 1.0, без LoRA. Всё своё уже внутри одной модели, качество на тесте не хуже стандарта (≈ 3:29–3:45 на 81 кадр 480×848 на RTX 5070 Ti 16 ГБ). Общие файлы те же, что у стандарта.\nEN: Distilled Wan Animate 2 (int8): 10 steps, cfg 1.0, no LoRA. One file does it all; measured quality is on par with standard.",
+      "known_size_note": "≈ 23.2 ГБ: модель 15.5 + энкодер текста 6.3 + CLIP vision 1.2 + VAE 0.25 / ≈ 23.2 GB",
+      "files": [
+        {
+          "role": "unet",
+          "kind": "diffusion_models",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "diffusion_models/wan_animate_2_distill_int8_convrot.safetensors",
+          "alternatives": ["wan_animate_2_distill_bf16.safetensors", "wan_animate_2_distill.safetensors"],
+          "note": "15.5 ГБ · дистилл Wan Animate 2 / distilled Wan Animate 2"
+        },
+        {
+          "role": "clip",
+          "kind": "text_encoders",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+          "note": "6.3 ГБ · энкодер текста UMT5-XXL / text encoder"
+        },
+        {
+          "role": "clip_vision",
+          "kind": "clip_vision",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "clip_vision/clip_vision_h.safetensors",
+          "note": "1.2 ГБ · CLIP vision (похожесть на фото) / likeness"
+        },
+        {
+          "role": "vae",
+          "kind": "vae",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "vae/Wan2_1_VAE_bf16.safetensors",
+          "note": "0.25 ГБ · VAE видео / video VAE"
+        }
+      ]
+    }
+  }
+}

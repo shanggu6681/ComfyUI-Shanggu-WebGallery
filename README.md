@@ -52,6 +52,9 @@ ComfyUI 的一次运行就是一张**静态 DAG**：节点只能往前执行，�
 | 尺寸模式 | 等比缩放+填充、等比缩放+居中裁剪、直接拉伸、不统一(需同尺寸)、**原图(不缩放不填充)**。默认统一到 1024×1024 避免网页原图撑爆显存；竖图不想被加黑边就选「原图」——原图多大输出多大，下方宽高设置自动失效 |
 | Qwen 扩图草图（推荐首选） | `ShangguQwenOutpaintDraft`：源图 + 目标比例 → 低像素 16:9 草图。内部一条链搞定：去黑边 → 灰底画布(#808080) → Qwen2.1 文本编码器看图 → outpaint LoRA 全图重绘（**不用 mask、无接缝、不多手脚**）。拿草图再去跑 MOSS 出最终图 |
 | Qwen 一键换脸 | `ShangguQwenFaceSwap`：基图 + 目标脸图 → 只换头，身体/背景/衣服/光照不变。封装「Face Swap Qwen 2.1」工作流的 `head_swap:` 提示词 + 头部替换 LoRA + 双图条件编码，不用遮罩 |
+| 多图像保存 | `ShangguMultiImageSave`：接 1 张=原样保存；接 2~4 张=拼成一张（自动：2~3 张横排、4 张田字；也可强制横排/竖排/田字 2×2）。每张图底部可加文字条：自动读取该图上游 LoRA 链，显示「仅 LoRA」或「LoRA+强度」，或自定义文字；文字颜色、文字条底色、字号、间距、画布底色均可调 |
+| Qwen Forge（带 mmproj 选择） | `SG_QwenForge`：「⚒️ Qwen Forge」的独立副本 + 新增 **MMProj 视觉投影器下拉**，列出本机全部 `mmproj*.gguf`，可手动指定与主模型配对（默认「自动」沿用原版行为）。后端引擎已整体内置到 `sg_qwen_engine/`，**不再依赖 `ComfyUI-QwenVL-Mod`**（该包可删除），界面与原版一致 |
+| 分辨率选择器（16:9 写法都认） | `ShangguResolutionSelector`：和核心 Resolution Selector 同算法（宽高比 + 百万像素 + 倍数 → 宽度/高度），但宽高比下拉直接用简写 `16:9`、`9:16`、`1:1`…；连线喂值或粘贴 `16:9 (Widescreen)`、`9:16 (Portrait Widescreen)`、`16：9`、`16x9`、`1.78` 也都能准确算出同样尺寸。另：`ShangguQwenOutpaintDraft` 的 `aspect` 同步支持带注释/不带注释两套写法（下拉 18 项，连线任意写法也放行） |
 
 ---
 
@@ -177,6 +180,52 @@ face_image (目标脸特写)  ───┘
 
 **前置条件**：本地需有 `qwen_image_2.1_int8_convrot` + `qwen3vl_8b_fp8_scaled` + `qwen_image_2.1_vae_bf16` + 上述四个 LoRA（你的环境已齐全，下拉里都能选到）。
 
+### Qwen Forge（带 mmproj 选择）`SG_QwenForge`
+
+源自 `ComfyUI-QwenVL-Mod` 的「⚒️ Qwen Forge」(`QwenVL_Unified`)，节点源码复制到本插件；**后端引擎已整体内置到本插件 `sg_qwen_engine/`**（`vl_backend.py` / `gguf_backend.py` / `presets.py` / `chat_core.py` / `wildcard.py` / `output_cleaner.py` + `gguf_models.json` / `hf_models.json` / `presets/` / `presets_remote/`），**完全自包含，不再依赖外部 `ComfyUI-QwenVL-Mod` 包**（可移动/删除）。唯一增强是在界面 Model 下方新增一行 **MMProj (视觉投影)** 下拉：
+
+- 自动列出本机所有 `models/LLM/**/mmproj*.gguf`，选中后即作为该次 GGUF 推理的视觉投影器，与主模型任意配对。
+- 默认 `自动(跟随主模型)`：完全等价原版（按目录自动配对第一个 mmproj）。
+- 解决同目录存在多个 mmproj 时自动配对选错、又没法手动改的问题（如 Huihui-9B / 27B / 8B 的 mmproj 混放）。
+- 选中 mmproj 会触发模型重载；调用结束后自动还原后端解析器。
+- 面板 Generate 走 `/sg_qwen_forge/generate`，带 mmproj 参数；Free VRAM 走 `/sg_qwen_forge/unload`。
+
+依赖：仅需 venv 里的 `llama_cpp`（视觉版，已装）与 `transformers`/`torch`；预设默认离线读取内置 JSON，如需联网同步可设环境变量 `SG_QWEN_PRESETS_SYNC=1`。
+
+### 多图像拼接保存 `ShangguMultiImageSave`（单张/多张对比 + 底部 LoRA 标签）
+
+**一个保存节点搞定 1~4 张图：只接 1 张就原样保存；接 2~4 张自动拼成一张（横排 / 田字），每张图底部带文字条标出各自的 LoRA 与强度。**
+
+接线：把要对比或一起存的结果接到 `image_1`（必接）和 `image_2` / `image_3` / `image_4`（可选），节点本身就是输出节点，直接运行即可。
+
+| 输入 | 说明 |
+| --- | --- |
+| `image_1` ~ `image_4` | 1 张=原图保存；2~4 张=按 `layout` 拼接。某张是批次时按帧号对齐输出多张拼图（只有 1 帧的槽位在各帧复用） |
+| `layout` | `自动`（默认：1 张原图 / 2~3 张横排 / 4 张田字）、`横排`（等高、等比）、`竖排`（等宽、等比）、`田字 (2×2)` |
+| `cell_fit` | 田字布局中各图比例不同时：`等比留白 (不裁切)`（默认，居中放、空处填画布底色）或 `填满裁切`（居中裁切铺满格子） |
+| `show_text` | 是否在每张图底部附加文字条（附加在图下方，不遮挡画面） |
+| `text_content` | `仅 LoRA` / `LoRA + 强度`（默认） / `自定义文字`。该图上游没检测到 LoRA 时不画文字条 |
+| `text_fit` | 长文字处理方式：`按字号换行 (推荐)`（默认，**字号永远真实生效**，文字条按行数自动加高）、`按字号截断 (省略号)`（单行，超出加省略号）、`自动缩小字号`（老行为：为了塞进一行而缩字，字号会被压小） |
+| `text_color` | 白色/黑色/红/橙/黄/绿/青/蓝/紫/粉/灰，选 `自定义 (填下方HEX)` 时用 `custom_text_color` |
+| `label_bg` | 文字条底色：`半透明黑`（默认）/ 纯黑 / 半透明白 / 纯白 / 无底色 |
+| `font_size`、`label_max_lines`、`gap` | 字号（px，默认 32，**改了字会真的变大/变小**）、换行模式最多显示几行（默认 3，超出的末尾省略号）、图间距（px，默认 0） |
+| `bg_color` | 间距 / 田字空位 / 无底色文字条处的画布底色：黑/深灰/灰/浅灰/白，或 `自定义` 配 `custom_bg_color` |
+| `custom_text` | `text_content=自定义文字` 时使用。用 `\|` 或换行分隔可给每张图分别写（`图一\|图二\|图三\|图四`），只写一段则所有图共用 |
+| 保存项 | `filename_prefix`、`output_dir`（output 子目录）、`format`（png / 无损 webp / 无损 jxl）、`save_metadata`、`name_counter/date/time/size/batch`、`preview` —— 行为与「保存图像 (Shanggu)」一致 |
+
+**LoRA 自动识别**：节点运行时会读取本次执行的 prompt 图，从每张图的来源节点沿上游（VAEDecode → KSampler → 模型/CLIP/条件）收集经过的 LoRA 节点，所以横排/田字里每张图各标各的 LoRA，不会混在一起。识别范围：
+
+- 标准 `LoraLoader` / `LoraLoaderModelOnly`（`lora_name` + `strength_model`）
+- 本插件 `ShangguAusBossLoraLoader` 的 LoRA 栈（只算启用中的行，读各行 `name` 与 `strength`）
+- 多行字典型第三方 LoRA 节点（如 `Power Lora Loader (rgthree)`，只算 `on` 的行）
+- 编号列式 LoRA 块（如 `UmeAiRT_LoraBlock_5` 的 `lora_1_on` / `lora_1_name` / `lora_1_strength`，只算开启且名字不是 `None` 的行；`MOSS-lora测试` 四条分支可直接标出各自的 LoRA 与强度）
+
+标签显示文件名（去掉目录与 `.safetensors` 扩展名），多个 LoRA 用 `+` 连接，例如 `LoRA: dirtyMoss (0.55) + bfs_head_v1.1_qwen_2.1 (0.8)`；`仅 LoRA` 模式不带括号强度。同一张图批次有多帧时标签共用（按槽位对应）。
+
+**输出**：`file_path`（第一张保存路径）与 `images`（拼好的 IMAGE 批次，可继续接下游）。`ui.images` 会显示保存结果（`preview` 关掉则只存不显示）。
+
+> 说明：单张且无文字条时，输出与输入图逐像素一致；文字条默认用系统微软雅黑（找不到时依次尝试黑体/等线/Noto/DejaVu），也可用 `font_path` 指定 TTF/TTC。
+
 ---
 
 ## 内容过滤
@@ -268,6 +317,28 @@ PromptHero 使用公开的 `prompt.search` 接口，每页 24 个作品，并根
 
 ---
 
+## 附带修复：点击运行「作业排队中」卡一分多钟（`js/sg_fast_queue.js`）
+
+ComfyUI 新版前端（1.62.x）点运行后会先取「工作区 token」和「partner-node token」。本机已登录 Comfy 账号、但网络直连不到 Google 鉴权域名（`identitytoolkit.googleapis.com` / `securetoken.googleapis.com`）时，Firebase 刷新 ID token 会僵在 TCP 超时上（自身超时 30s 且会重试），于是横幅一直显示「作业排队中」，约一分钟后才回落到已缓存的工作区 token 继续排队。
+
+`js/sg_fast_queue.js` 只给这几个 Google 鉴权域名的 `fetch` 加 2.5s 超时：连得上照常走，连不上立刻失败 → 前端马上回落到缓存 token，运行立即开始。同时对「点击运行 → 真正入队」超过 1.5s 的运行自动取证（网络请求耗时、主线程卡顿、控制台告警）上报到 `user/sg_run_diag.log`。
+
+- 关闭鉴权快速失败：`localStorage.setItem('sg_auth_failfast', 'off')` 后刷新页面
+- 关闭慢运行取证：`localStorage.setItem('sg_queue_diag', 'off')` 后刷新页面
+- 查看取证记录：`GET /sg_qwen_forge/diag`（纯文本）或 `GET /sg_qwen_forge/diag?format=json`
+
+---
+
+## 附带修复：外层 PrimitiveNode 不控制子图内部参数（`js/sg_subgraph_sync.js`）
+
+ComfyUI 前端 1.62.x 中，`PrimitiveNode`（`isVirtualNode = true`）连到**子图实例的控件型输入**（如 `aspect` / `aspect_ratio` / `megapixels`）时，`applyToGraph()` 只把值写到子图外层的 host widget，不会递归写进子图内部节点；而 `ExecutableNodeDTO.resolveOutput()` 对虚拟节点不返回值，于是子图内部输入解析失败，回落到内部节点自己的旧控件值。表现是「外层改了 9:16、连线也在，运行却仍按内部的 16:9 出图」，把内部节点换成核心 `ResolutionSelector` 也一样。
+
+`js/sg_subgraph_sync.js` 在每次 `graphToPrompt()` 之前，沿「顶层连线 → 子图输入 → 子图内部连线」把 `PrimitiveNode` 当前值同步到内部 widget。不改连线、不改工作流文件、不用重启后端，刷新页面即生效。
+
+- 关闭：`localStorage.setItem('sg_subgraph_sync', 'off')` 后刷新页面
+
+---
+
 ## 后端接口
 
 节点通过 ComfyUI 的 `PromptServer` 注册以下路由（ComfyUI 0.45 会同时挂到 `/xxx` 和 `/api/xxx`）：
@@ -280,6 +351,8 @@ PromptHero 使用公开的 `prompt.search` 接口，每页 24 个作品，并根
 | `POST /sg_gallery/expand` | 点开检索页封面时取回该作品的同系列图片 |
 | `GET /sg_gallery/thumb` | 缩略图代理 + 磁盘缓存 |
 | `POST /sg_gallery/select` | 下载选中原图到 `input/` 并返回文件名与尺寸；同 URL 只下载一次 |
+| `POST /sg_qwen_forge/diag` | 前端慢运行取证上报（一行 JSON，写 `user/sg_run_diag.log`） |
+| `GET /sg_qwen_forge/diag` | 查看最近取证记录（纯文本，最多 16KB；`?format=json` 返回最近 50 条） |
 
 > 源码文件统一用 `sg_` 前缀命名（`sg_nodes.py` / `sg_qwen_outpaint.py` / `sg_server.py` / `sg_scraper.py` / `sg_adapters.py`），避免自定义节点目录进入 `sys.path` 后遮蔽 ComfyUI 内建的 `nodes` / `server` 模块。
 
@@ -292,6 +365,39 @@ PromptHero 使用公开的 `prompt.search` 接口，每页 24 个作品，并根
 - 自动滚动到 1500 格会暂停；点「加载更多」解除上限后可继续，直到 20000 格的浏览器安全兜底值（正常浏览到不了）。后端只在站点连续 3 次返回空页时判定到底。写进工作流的条目最多保存 3000 条，超过部分重新搜索即可；ComfyUI 重启后后端内存中的分页游标会清空，需再点一次「搜索」重新续拉。
 - 抓取与缩略图缓存写在节点目录下的 `.cache/`，已加入 `.gitignore`；缓存的是第三方站点图片，请勿随仓库再分发。
 - 请遵守目标站点的服务条款与图片版权，本节点只提供技术能力。
+
+---
+
+## 并入的 Neron 四包（全中文 + 模型下拉）
+
+原 `Neron_Animate`、`Neron_H3_Fast`、`Neron_H3_Full_Pipeline`、`ComfyUI-NeronImage` 四个包的全部节点已并入本节点（源码位于 `neron_pkgs/`，前端 JS 平铺在 `js/`），运行目录中的原四包已改名为 `.disabled` 停用，避免重复注册。节点类型名保持不变，**旧工作流无需改动**；显示名统一为中文并含 `Shanggu`，在节点搜索框输入 `shanggu` 即可一次列出。
+
+| 节点类型 | 中文显示名 | 模型下拉 |
+| --- | --- | --- |
+| `NeronImage` | 🖼 Shanggu·Neron 图像 (Krea 2) | Krea 2 UNET / CLIP / VAE / 风格 LoRA / 编辑 LoRA 已直接显示在节点上（不再只藏在专家模式）；UNET 下拉含包内 Krea 2 Turbo 各精度版本 |
+| `NeronAnimate` | 🎬 Shanggu·照片动态化 (Wan Animate 2) | UNET / CLIP / CLIP Vision / VAE / LoRA |
+| `NeronH3Fast` | ⚡ Shanggu·H3 极速视频 (MiniMax H3) | UNET / CLIP / 视频 VAE / 音频 VAE / Turbo LoRA |
+| `NeronFastUpscale` | 🔼 Shanggu·H3 视频放大 | 放大模型 |
+| `NeronH3EngineV2` | 🎥 Shanggu·H3 视频引擎 | 5 个模型下拉已直接显示（无需专家模式） |
+| `NeronH3ModelsV2` | 🧩 Shanggu·H3 模型选择 | 5 个模型下拉 |
+| `NeronH3LoraStackV2` | 🎨 Shanggu·H3 LoRA 堆栈 | 3 槽 LoRA |
+| `NeronAutoPrompterStudioV2` | 🎬 Shanggu·自动提示词 + 运镜 | LLM 模型 / mmproj |
+| `NeronClarityMain` / `NeronFrameGrade` | 🎛 Shanggu·Clarity 画质精修 / 逐帧调色 | — |
+| `NeronVideoCombine` / `NeronThemeStudio` / `NeronPromptText` | 视频合成 / 主题工坊 / 提示词输入 | — |
+
+汉化覆盖：节点名、tooltip、所有面板按钮与分区标题、状态提示、帮助弹窗、主题工坊界面。`js/00_neron_zh_dict.js` 提供中文词典与动态 DOM 翻译层；面板右上角语言按钮可在「中文 / English」间切换，默认中文。
+
+模型下拉列出 `models/` 下实际已装文件与可自动下载的目录文件；选「自动」沿用推荐默认配置，也可直接切换其他模型，引擎会按所选文件加载。
+
+> 停用原四包与并入新版后需**重启 ComfyUI** 一次才会生效。
+
+### 已对齐的官方工作流
+以下三个工作流使用的 Neron 节点现已全部指向本节点的中文版本，节点类型名不变，重启后直接运行即可：
+- `Neron_Image_Krea2`（`NeronImage`）
+- `Neron_H3_Fast_Clarity`（`NeronH3Fast` / `NeronClarityMain` / `NeronFrameGrade` / `NeronFastUpscale`）
+- `动作逐帧迁移Neron_Animate`（`NeronAnimate`）
+
+新增的 5 个模型下拉均追加在 widget 末尾（或设 `control_after_generate`），旧工作流的参数顺序逐位保持一致，不会错位。
 
 ---
 

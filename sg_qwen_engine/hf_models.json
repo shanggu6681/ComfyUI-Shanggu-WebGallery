@@ -1,0 +1,34 @@
+{
+  "hf_vl_models": {
+    "Qwen3.5-9B-Heretic-Forge": {
+      "repo_id": "huchukato/qwen35-9b-heretic-forge",
+      "default": true,
+      "quantized": false,
+      "vram_requirement": {
+        "full": 19.0,
+        "8bit": 10.0,
+        "4bit": 6.0
+      }
+    },
+    "Qwen3.5-4B-Deckard-Heretic-Thinking": {
+      "repo_id": "DavidAU/Qwen3.5-4B-Deckard-HERETIC-UNCENSORED-Thinking",
+      "default": false,
+      "quantized": false,
+      "vram_requirement": {
+        "full": 9.0,
+        "8bit": 5.0,
+        "4bit": 3.0
+      }
+    },
+    "Qwen3.8-27B-TTURBO-Fable-CF-709-ULTRA-Heretic": {
+      "repo_id": "DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored",
+      "default": false,
+      "quantized": false,
+      "vram_requirement": {
+        "full": 55.0,
+        "8bit": 29.0,
+        "4bit": 17.0
+      }
+    }
+  }
+}
